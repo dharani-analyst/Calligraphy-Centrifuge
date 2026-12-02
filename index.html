@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calligraphy Centrifuge — G0906</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD Bar (Visible during Gameplay / Paused) -->
+    <header id="hud-top" class="hud-top hidden" aria-label="Game Status Bar">
+      <div class="hud-group hud-level-badge">
+        <span class="hud-label">SCROLL</span>
+        <span id="hud-level-num" class="hud-value">LVL 1/5</span>
+        <span id="hud-level-name" class="hud-subvalue">The First Spin</span>
+      </div>
+
+      <div class="hud-group">
+        <span class="hud-label">SCORE</span>
+        <span id="hud-score" class="hud-value mono">0</span>
+      </div>
+
+      <div class="hud-group">
+        <span class="hud-label">ORES LEFT</span>
+        <span id="hud-ores-remaining" class="hud-value mono">0 / 0</span>
+      </div>
+
+      <div class="hud-group hud-seals-group">
+        <span class="hud-label">INK SEALS</span>
+        <div id="hud-seals" class="seals-row" title="Machine Integrity Seals"></div>
+      </div>
+
+      <div class="hud-group hud-timer-group">
+        <span class="hud-label">TIME</span>
+        <span id="hud-timer" class="hud-value mono">02:00</span>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-sound" class="icon-btn" type="button" title="Toggle Sound Effects" aria-label="Toggle Sound">
+          <span id="sound-icon">🔊</span>
+        </button>
+        <button id="btn-restart" class="hud-btn" type="button" title="Restart Level (R)">
+          ↺ Restart
+        </button>
+        <button id="btn-pause" class="hud-btn hud-btn-primary" type="button" title="Pause / Resume (ESC)">
+          ❚❚ Pause
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Single-Screen Studio Stage -->
+    <main id="game-stage" class="game-stage hidden">
+      <!-- Left Panel: Objective & Controls -->
+      <aside class="side-panel left-panel">
+        <section class="panel-card objective-card">
+          <div class="panel-header">
+            <h2>Separation Goal</h2>
+            <span id="hud-progress-pct" class="badge mono">0%</span>
+          </div>
+          <div class="progress-track" aria-label="Objective progress">
+            <div id="hud-progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <p id="hud-objective-hint" class="objective-hint">
+            Spin the centrifuge to fling mixed ores into matching outer collector rings.
+          </p>
+          <div id="hud-ore-legend" class="ore-legend"></div>
+        </section>
+
+        <section class="panel-card controls-card">
+          <div class="panel-header">
+            <h2>Controls</h2>
+          </div>
+          <ul class="controls-list">
+            <li><kbd>A</kbd> / <kbd>←</kbd> <span>Spin Anticlockwise</span></li>
+            <li><kbd>D</kbd> / <kbd>→</kbd> <span>Spin Clockwise</span></li>
+            <li><kbd>Space</kbd> <span>High-Speed Dash</span></li>
+            <li><kbd>Click</kbd> <span>Select Ore / Paddles</span></li>
+            <li><kbd>R</kbd> <span>Restart Level</span></li>
+            <li><kbd>ESC</kbd> <span>Pause / Resume</span></li>
+          </ul>
+        </section>
+      </aside>
+
+      <!-- Center Arena Canvas -->
+      <section class="canvas-wrapper">
+        <canvas id="game-canvas" width="780" height="620" aria-label="Calligraphy Centrifuge Arena"></canvas>
+        <div id="canvas-tutorial-banner" class="tutorial-banner hidden"></div>
+      </section>
+
+      <!-- Right Panel: Dual Batteries & Mouse Machine Controls -->
+      <aside class="side-panel right-panel">
+        <section class="panel-card batteries-card">
+          <div class="panel-header">
+            <h2>Dual Batteries</h2>
+            <span id="battery-idle-tag" class="status-pill idle">IDLE CHARGING</span>
+          </div>
+
+          <!-- Battery 1: Normal Operation -->
+          <div id="battery1-box" class="battery-module">
+            <div class="battery-meta">
+              <span class="battery-title">Battery 1 · Drive</span>
+              <span id="battery1-pct" class="battery-pct mono">100%</span>
+            </div>
+            <div class="battery-gauge">
+              <div id="battery1-fill" class="battery-fill battery-drive" style="width: 100%"></div>
+              <div class="battery-segments"></div>
+            </div>
+            <div class="battery-foot">
+              <span>Normal Rotation</span>
+              <span id="battery1-warn" class="warn-text hidden">LOW POWER</span>
+            </div>
+          </div>
+
+          <!-- Battery 2: High-Speed Dash -->
+          <div id="battery2-box" class="battery-module">
+            <div class="battery-meta">
+              <span class="battery-title">Battery 2 · Surge</span>
+              <span id="battery2-pct" class="battery-pct mono">100%</span>
+            </div>
+            <div class="battery-gauge">
+              <div id="battery2-fill" class="battery-fill battery-dash" style="width: 100%"></div>
+              <div class="battery-segments"></div>
+            </div>
+            <div class="battery-foot">
+              <span>High-Speed Dash</span>
+              <span id="battery2-warn" class="warn-text hidden">INSUFFICIENT</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-card machine-controls-card">
+          <div class="panel-header">
+            <h2>Machine Controls</h2>
+          </div>
+          <div class="machine-btn-grid">
+            <button id="ctrl-ccw" class="brass-btn" type="button" title="Hold to Spin Anticlockwise (A / Left)">
+              <span class="btn-glyph">↺</span>
+              <span>CCW Spin</span>
+            </button>
+            <button id="ctrl-cw" class="brass-btn" type="button" title="Hold to Spin Clockwise (D / Right)">
+              <span class="btn-glyph">↻</span>
+              <span>CW Spin</span>
+            </button>
+          </div>
+          <button id="ctrl-dash" class="brass-btn brass-btn-surge" type="button" title="High-Speed Dash (Spacebar)">
+            <span class="btn-glyph">⚡</span>
+            <span>High-Speed Dash (Space)</span>
+          </button>
+          <button id="ctrl-swap" class="brass-btn brass-btn-secondary" type="button" title="Cycle Primed Ore in Nozzle (Q or Click Cauldron Ore)">
+            <span class="btn-glyph">◈</span>
+            <span>Cycle Primed Ore (Q)</span>
+          </button>
+
+          <div class="rpm-readout">
+            <span class="rpm-label">ROTOR SPEED</span>
+            <span id="hud-rpm" class="rpm-value mono">0 RPM</span>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- STATE 1: MAIN MENU -->
+    <section id="screen-menu" class="overlay-screen active" aria-label="Main Menu">
+      <div class="scroll-card menu-card">
+        <div class="seal-crest">G0906</div>
+        <p class="studio-subtitle">ANCIENT SCROLL PARCHMENT STUDIO</p>
+        <h1 class="game-title">Calligraphy Centrifuge</h1>
+        <p class="menu-tagline">
+          Command brass-and-ink rotational machines to separate mixed mineral ores into outer collector rings while mastering dual batteries and avoiding blotting ink spills.
+        </p>
+
+        <div class="menu-preview-strip">
+          <div class="preview-pill"><span>⚙</span> Rotational Physics</div>
+          <div class="preview-pill"><span>🖌</span> Living Ink Trails</div>
+          <div class="preview-pill"><span>⚡</span> Dual-Battery Dash</div>
+          <div class="preview-pill"><span>✦</span> 5 Handcrafted Scrolls</div>
+        </div>
+
+        <div class="menu-actions">
+          <button id="menu-play-btn" class="seal-btn seal-btn-primary" type="button">
+            Begin Separation
+          </button>
+          <button id="menu-levels-btn" class="seal-btn" type="button">
+            Select Scroll (Levels 1–5)
+          </button>
+          <button id="menu-howto-btn" class="seal-btn seal-btn-ghost" type="button">
+            Studio Manual &amp; Controls
+          </button>
+        </div>
+
+        <div id="menu-howto-panel" class="howto-panel hidden">
+          <h3>How to Operate the Centrifuge</h3>
+          <div class="howto-grid">
+            <div><strong>1. Align &amp; Spin:</strong> Hold <kbd>A</kbd>/<kbd>←</kbd> or <kbd>D</kbd>/<kbd>→</kbd> (or mouse buttons) to rotate. Low spin lets you aim safely; higher spin pushes ores outward via centrifugal force.</div>
+            <div><strong>2. Mind Ore Weight:</strong> Light ores (Jade) launch early and curve slightly; Heavy ores (Cobalt, Obsidian) need high RPM or <kbd>Space</kbd> Dash to break free.</div>
+            <div><strong>3. Manage Dual Batteries:</strong> Battery 1 powers normal rotation; Battery 2 fuels High-Speed Dashes. Release controls briefly to recharge when idle.</div>
+            <div><strong>4. Avoid Ink Spills:</strong> Watch for pulsing ink warnings on pathways. Blotted or misdirected ores cost score and an Ink Seal!</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATE 2: LEVEL SELECTION -->
+    <section id="screen-levels" class="overlay-screen hidden" aria-label="Level Selection">
+      <div class="scroll-card levels-card">
+        <div class="overlay-header">
+          <div>
+            <p class="studio-subtitle">SCROLL ARCHIVE</p>
+            <h2>Select a Centrifuge Scroll</h2>
+          </div>
+          <div class="archive-summary">
+            <span id="archive-stars" class="mono">★ 0 / 15</span>
+            <button id="levels-reset-btn" class="text-btn" type="button" title="Reset Saved Progress">Reset Progress</button>
+          </div>
+        </div>
+
+        <div id="levels-grid" class="levels-grid"></div>
+
+        <div class="overlay-footer">
+          <button id="levels-back-btn" class="seal-btn" type="button">← Back to Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATE 4: PAUSED -->
+    <section id="screen-pause" class="overlay-screen modal-backdrop hidden" aria-label="Paused">
+      <div class="scroll-card modal-card">
+        <div class="seal-crest">PAUSED</div>
+        <h2>Studio Halted</h2>
+        <p class="modal-desc">The centrifuge drum rests quietly on the parchment.</p>
+        <div class="modal-actions">
+          <button id="pause-resume-btn" class="seal-btn seal-btn-primary" type="button">Resume (ESC)</button>
+          <button id="pause-restart-btn" class="seal-btn" type="button">Restart Level (R)</button>
+          <button id="pause-levels-btn" class="seal-btn" type="button">Level Select</button>
+          <button id="pause-menu-btn" class="seal-btn seal-btn-ghost" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATE 5: LEVEL COMPLETED -->
+    <section id="screen-complete" class="overlay-screen modal-backdrop hidden" aria-label="Level Completed">
+      <div class="scroll-card modal-card">
+        <div class="seal-crest seal-gold">SCROLL SEALED</div>
+        <h2 id="complete-title">Level Completed!</h2>
+        <div id="complete-stars" class="stars-display" aria-label="Stars earned">★★★</div>
+
+        <div class="stats-table">
+          <div class="stat-row"><span>Final Score</span><strong id="complete-score" class="mono">0</strong></div>
+          <div class="stat-row"><span>Ores Separated</span><strong id="complete-ores" class="mono">0 / 0</strong></div>
+          <div class="stat-row"><span>Remaining Battery Energy</span><strong id="complete-battery" class="mono">0%</strong></div>
+          <div class="stat-row"><span>Time Remaining</span><strong id="complete-time" class="mono">00:00</strong></div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="complete-next-btn" class="seal-btn seal-btn-primary" type="button">Next Scroll →</button>
+          <button id="complete-replay-btn" class="seal-btn" type="button">Replay Level</button>
+          <button id="complete-levels-btn" class="seal-btn seal-btn-ghost" type="button">Level Select</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATE 6: GAME OVER -->
+    <section id="screen-gameover" class="overlay-screen modal-backdrop hidden" aria-label="Game Over">
+      <div class="scroll-card modal-card">
+        <div class="seal-crest seal-crimson">BLOTTED</div>
+        <h2>Separation Failed</h2>
+        <p id="gameover-reason" class="modal-desc">Time expired before all ores were separated.</p>
+
+        <div class="stats-table">
+          <div class="stat-row"><span>Score Achieved</span><strong id="gameover-score" class="mono">0</strong></div>
+          <div class="stat-row"><span>Ores Separated</span><strong id="gameover-ores" class="mono">0 / 0</strong></div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="gameover-retry-btn" class="seal-btn seal-btn-primary" type="button">Retry Level (R)</button>
+          <button id="gameover-levels-btn" class="seal-btn" type="button">Level Select</button>
+          <button id="gameover-menu-btn" class="seal-btn seal-btn-ghost" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATE 7: FINAL VICTORY -->
+    <section id="screen-victory" class="overlay-screen modal-backdrop hidden" aria-label="Final Victory">
+      <div class="scroll-card modal-card victory-card">
+        <div class="seal-crest seal-gold">MASTER ARTISAN</div>
+        <h2>The Grand Machine Mastered!</h2>
+        <p class="modal-desc">
+          Every scroll in the studio has been purified. All mixed ores now gleam cleanly in their outer collector rings.
+        </p>
+
+        <div id="victory-stars-display" class="stars-display">★★★</div>
+
+        <div class="stats-table">
+          <div class="stat-row"><span>Final Scroll Score</span><strong id="victory-score" class="mono">0</strong></div>
+          <div class="stat-row"><span>Total Studio Score</span><strong id="victory-total-score" class="mono">0</strong></div>
+          <div class="stat-row"><span>Total Stars Earned</span><strong id="victory-total-stars" class="mono">0 / 15</strong></div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="victory-levels-btn" class="seal-btn seal-btn-primary" type="button">Explore All Scrolls</button>
+          <button id="victory-replay-btn" class="seal-btn" type="button">Replay Final Scroll</button>
+          <button id="victory-menu-btn" class="seal-btn seal-btn-ghost" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
